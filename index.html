@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Sea Stack</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,sans-serif;padding:1.5rem 1rem;max-width:640px;margin:0 auto;background:#fff;color:#1a1a1a;}
+
+.dive-card{border-radius:12px;padding:1.25rem 1.25rem 1rem;margin-bottom:1rem;transition:background .4s,border-color .4s;border:1px solid transparent;}
+.dive-card .zone-tag{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.4rem;opacity:.75;}
+.dive-card .site-name{font-size:22px;font-weight:500;margin-bottom:.3rem;}
+.dive-card .site-desc{font-size:13px;line-height:1.55;opacity:.85;}
+.dive-card .depth-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:.75rem;}
+.dive-card .depth-num{font-size:32px;font-weight:500;opacity:.2;line-height:1;}
+.dive-card .depth-label{font-size:11px;opacity:.5;text-transform:uppercase;letter-spacing:.06em;}
+
+.depth-bar-wrap{margin-bottom:1rem;display:flex;align-items:center;gap:10px;}
+.depth-bar-track{flex:1;height:6px;background:#f1f1f1;border-radius:99px;overflow:hidden;border:1px solid #e0e0e0;}
+.depth-bar-fill{height:100%;border-radius:99px;transition:width .4s,background .4s;width:0%;}
+.depth-stat{font-size:12px;color:#666;white-space:nowrap;}
+
+.ctrl-row{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;}
+.btn{padding:7px 14px;font-size:13px;cursor:pointer;border-radius:8px;border:1px solid;background:transparent;font-family:inherit;transition:opacity .15s;}
+.btn:hover:not(:disabled){opacity:.75;}
+.btn:disabled{opacity:.28;cursor:default;}
+.btn-nav{border-color:#ccc;color:#1a1a1a;}
+.btn-nav:hover:not(:disabled){background:#f5f5f5;}
+.btn-surface{border-color:#993C1D;color:#993C1D;}
+.btn-surface:hover:not(:disabled){background:#FAECE7;}
+
+.sites-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:1rem;}
+.site-chip{padding:8px 10px;border-radius:8px;border:1px solid;cursor:pointer;font-size:12px;font-weight:500;transition:opacity .15s;text-align:left;font-family:inherit;}
+.site-chip:hover{opacity:.8;}
+.site-chip .chip-depth{font-size:10px;font-weight:400;display:block;margin-top:2px;opacity:.7;}
+
+.stacks-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1rem;}
+.stack-panel{border-radius:12px;padding:.875rem;border:1px solid;}
+.stack-panel.past-panel{background:#FAEEDA;border-color:#EF9F27;}
+.stack-panel.fwd-panel{background:#E1F5EE;border-color:#5DCAA5;}
+.stack-label{font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px;}
+.stack-label.past-lbl{color:#633806;}
+.stack-label.fwd-lbl{color:#085041;}
+
+.tape{display:flex;flex-direction:column;gap:4px;min-height:32px;}
+.tape-entry{font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid;display:flex;align-items:center;justify-content:space-between;gap:6px;animation:pop-in .18s ease;}
+.tape-entry.past-entry{background:#FAC775;border-color:#BA7517;color:#412402;}
+.tape-entry.past-entry.top{background:#EF9F27;border-color:#854F0B;color:#412402;font-weight:500;}
+.tape-entry.fwd-entry{background:#9FE1CB;border-color:#1D9E75;color:#04342C;}
+.tape-entry.fwd-entry.top{background:#5DCAA5;border-color:#0F6E56;color:#04342C;font-weight:500;}
+.tape-entry .edepth{font-size:10px;opacity:.6;white-space:nowrap;}
+
+@keyframes pop-in{from{opacity:0;transform:scale(.96);}to{opacity:1;transform:scale(1);}}
+.empty-tape{font-size:12px;font-style:italic;}
+.empty-tape.past-empty{color:#854F0B;}
+.empty-tape.fwd-empty{color:#0F6E56;}
+
+.log-line{font-size:12px;color:#888;padding:.5rem 0;border-top:1px solid #eee;display:flex;align-items:center;gap:6px;}
+.op-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<div class="dive-card" id="diveCard">
+  <div class="zone-tag" id="zoneTag">Surface</div>
+  <div class="site-name" id="siteName">Ready to dive</div>
+  <div class="site-desc" id="siteDesc">Choose a dive site below. The deeper you go, the darker it gets.</div>
+  <div class="depth-row">
+    <div><div class="depth-label">Depth</div></div>
+    <div class="depth-num" id="depthNum">0 m</div>
+  </div>
+</div>
+
+<div class="depth-bar-wrap">
+  <div class="depth-bar-track"><div class="depth-bar-fill" id="depthFill"></div></div>
+  <div class="depth-stat" id="depthStat">0 / 6000 m</div>
+</div>
+
+<div class="ctrl-row">
+  <button class="btn btn-nav" id="backBtn" onclick="goBack()" disabled>← Ascend</button>
+  <button class="btn btn-nav" id="fwdBtn" onclick="goForward()" disabled>Descend →</button>
+  <button class="btn btn-surface" id="surfBtn" onclick="surfaceAll()" disabled>Emergency surface</button>
+</div>
+
+<div class="sites-grid" id="sitesGrid"></div>
+
+<div class="stacks-row">
+  <div class="stack-panel past-panel">
+    <div class="stack-label past-lbl">Past dives (back stack)</div>
+    <div class="tape" id="pastTape"><span class="empty-tape past-empty">No dives yet</span></div>
+  </div>
+  <div class="stack-panel fwd-panel">
+    <div class="stack-label fwd-lbl">Queued dives (fwd stack)</div>
+    <div class="tape" id="fwdTape"><span class="empty-tape fwd-empty">No dives queued</span></div>
+  </div>
+</div>
+
+<div id="logLine" class="log-line" style="border-top:none;font-style:italic;color:#aaa;">Awaiting dive…</div>
+
+<script>
+const SITES = [
+  {id:0,name:"Coral Garden",depth:12,zone:"Sunlight zone",desc:"Crystal clear water. Parrotfish dart between staghorn corals. Visibility stretches 30 m.",bg:"#E6F1FB",border:"#85B7EB",text:"#042C53",fill:"#378ADD"},
+  {id:1,name:"Kelp Forest",depth:40,zone:"Sunlight zone",desc:"Giant kelp towers 20 m above the seafloor. Sea otters spiral through the canopy.",bg:"#EAF3DE",border:"#97C459",text:"#173404",fill:"#639922"},
+  {id:2,name:"Blue Hole",depth:125,zone:"Twilight zone",desc:"A vast vertical cavern. Natural light fades to a deep cobalt. Stalactites line the walls.",bg:"#EEEDFE",border:"#AFA9EC",text:"#26215C",fill:"#7F77DD"},
+  {id:3,name:"Whale Fall",depth:400,zone:"Midnight zone",desc:"A decomposing whale carcass teems with life. Hagfish, crabs and tube worms colonise every inch.",bg:"#FAEEDA",border:"#EF9F27",text:"#412402",fill:"#BA7517"},
+  {id:4,name:"Hydrothermal Vent",depth:2400,zone:"Abyssal zone",desc:"Superheated mineral chimneys erupt at 400 °C. Chemosynthetic bacteria form the base of a sunless food web.",bg:"#FAECE7",border:"#F0997B",text:"#4A1B0C",fill:"#D85A30"},
+  {id:5,name:"Hadal Trench",depth:6000,zone:"Hadal zone",desc:"The deepest place on Earth. 600 atm of pressure. Amphipods thrive where no light has ever reached.",bg:"#FBEAF0",border:"#ED93B1",text:"#4B1528",fill:"#D4537E"},
+];
+
+const past=[], fwd=[];
+let current=null;
+
+function applyCard(site){
+  if(!site){
+    document.getElementById("diveCard").style.cssText="";
+    document.getElementById("zoneTag").textContent="Surface";
+    document.getElementById("siteName").textContent="Ready to dive";
+    document.getElementById("siteDesc").textContent="Choose a dive site below. The deeper you go, the darker it gets.";
+    document.getElementById("depthNum").textContent="0 m";
+    document.getElementById("depthFill").style.cssText="width:0%";
+    document.getElementById("depthStat").textContent="0 / 6000 m";
+    return;
+  }
+  const c=document.getElementById("diveCard");
+  c.style.background=site.bg;
+  c.style.borderColor=site.border;
+  c.style.color=site.text;
+  document.getElementById("zoneTag").textContent=site.zone;
+  document.getElementById("siteName").textContent=site.name;
+  document.getElementById("siteDesc").textContent=site.desc;
+  document.getElementById("depthNum").textContent=site.depth+" m";
+  const pct=Math.round(site.depth/6000*100);
+  const f=document.getElementById("depthFill");
+  f.style.width=pct+"%";
+  f.style.background=site.fill;
+  document.getElementById("depthStat").textContent=site.depth+" / 6000 m";
+}
+
+function renderTape(id,arr,cls,emptyCls){
+  const el=document.getElementById(id);
+  if(!arr.length){el.innerHTML=`<span class="empty-tape ${emptyCls}">${cls==="past-entry"?"No dives yet":"No dives queued"}</span>`;return;}
+  el.innerHTML="";
+  [...arr].reverse().forEach((s,i)=>{
+    const d=document.createElement("div");
+    d.className="tape-entry "+cls+(i===0?" top":"");
+    d.innerHTML=`<span>${s.name}</span><span class="edepth">${s.depth}m</span>`;
+    el.appendChild(d);
+  });
+}
+
+function renderChips(){
+  SITES.forEach(s=>{
+    const ch=document.getElementById("chip-"+s.id);
+    if(!ch)return;
+    const active=current&&current.id===s.id;
+    ch.style.background=active?s.fill:s.bg;
+    ch.style.borderColor=s.border;
+    ch.style.color=active?"#fff":s.text;
+  });
+}
+
+function log(dotColor,msg){
+  const el=document.getElementById("logLine");
+  el.style.borderTop="1px solid #eee";
+  el.style.fontStyle="normal";
+  el.style.color="#555";
+  el.innerHTML=`<span class="op-dot" style="background:${dotColor}"></span><span>${msg}</span>`;
+}
+
+function render(){
+  applyCard(current);
+  renderTape("pastTape",past,"past-entry","past-empty");
+  renderTape("fwdTape",fwd,"fwd-entry","fwd-empty");
+  renderChips();
+  document.getElementById("backBtn").disabled=past.length===0;
+  document.getElementById("fwdBtn").disabled=fwd.length===0;
+  document.getElementById("surfBtn").disabled=!current&&past.length===0;
+}
+
+function visit(id){
+  const site=SITES[id];
+  if(current){past.push(current);log("#BA7517",`push → "${current.name}" onto back stack`);}
+  fwd.length=0;
+  current=site;
+  log(site.fill,`peek → now at "${site.name}" (${site.depth} m)`);
+  render();
+}
+
+function goBack(){
+  if(!past.length)return;
+  fwd.push(current);
+  log("#1D9E75",`push → "${current.name}" onto forward stack`);
+  current=past.pop();
+  log(current.fill,`pop → surfaced to "${current.name}" (${current.depth} m)`);
+  render();
+}
+
+function goForward(){
+  if(!fwd.length)return;
+  past.push(current);
+  log("#BA7517",`push → "${current.name}" onto back stack`);
+  current=fwd.pop();
+  log(current.fill,`pop → dived to "${current.name}" (${current.depth} m)`);
+  render();
+}
+
+function surfaceAll(){
+  past.length=0;fwd.length=0;current=null;
+  log("#888","Emergency surface — all stacks cleared");
+  render();
+}
+
+const grid=document.getElementById("sitesGrid");
+SITES.forEach(s=>{
+  const ch=document.createElement("button");
+  ch.className="site-chip";
+  ch.id="chip-"+s.id;
+  ch.style.background=s.bg;
+  ch.style.borderColor=s.border;
+  ch.style.color=s.text;
+  ch.innerHTML=`${s.name}<span class="chip-depth">${s.zone} · ${s.depth} m</span>`;
+  ch.onclick=()=>visit(s.id);
+  grid.appendChild(ch);
+});
+render();
+</script>
+</body>
+</html>
